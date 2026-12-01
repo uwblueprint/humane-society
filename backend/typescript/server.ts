@@ -16,9 +16,10 @@ import interactionRouter from "./rest/interactionRoutes";
 
 const CORS_ALLOW_LIST = [
   "http://localhost:3000",
-  "https://uw-blueprint-starter-code.firebaseapp.com",
-  "https://uw-blueprint-starter-code.web.app",
-  /^https:\/\/uw-blueprint-starter-code--pr.*\.web\.app$/,
+  ...(process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 ];
 
 const CORS_OPTIONS: cors.CorsOptions = {
@@ -43,20 +44,29 @@ app.use("/recurrences", recurrenceRouter);
 app.use("/interactions", interactionRouter);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-sequelize.authenticate();
+const PORT = Number(process.env.PORT) || 8080;
+const startServer = async () => {
+  firebaseAdmin.initializeApp({
+    credential: firebaseAdmin.credential.cert({
+      projectId: process.env.FIREBASE_PROJECT_ID,
+      privateKey: process.env.FIREBASE_SVC_ACCOUNT_PRIVATE_KEY?.replace(
+        /\\n/g,
+        "\n",
+      ),
+      clientEmail: process.env.FIREBASE_SVC_ACCOUNT_CLIENT_EMAIL,
+    }),
+  });
 
-firebaseAdmin.initializeApp({
-  credential: firebaseAdmin.credential.cert({
-    projectId: process.env.FIREBASE_PROJECT_ID,
-    privateKey: process.env.FIREBASE_SVC_ACCOUNT_PRIVATE_KEY?.replace(
-      /\\n/g,
-      "\n",
-    ),
-    clientEmail: process.env.FIREBASE_SVC_ACCOUNT_CLIENT_EMAIL,
-  }),
-});
+  await sequelize.authenticate();
 
-app.listen({ port: process.env.PORT || 8080 }, () => {
-  /* eslint-disable-next-line no-console */
-  console.info(`Server is listening on port ${process.env.PORT || 8080}!`);
+  app.listen(PORT, "0.0.0.0", () => {
+    /* eslint-disable-next-line no-console */
+    console.info(`Server is listening on port ${PORT}!`);
+  });
+};
+
+startServer().catch((error) => {
+  // eslint-disable-next-line no-console
+  console.error("Failed to start server:", error);
+  process.exit(1);
 });
