@@ -1,4 +1,4 @@
-const { migrator } = require("./build/umzug");
+import { migrator } from "./build/umzug";
 
 migrator.up().catch((error) => {
   console.error("Database migrations failed:", error);
