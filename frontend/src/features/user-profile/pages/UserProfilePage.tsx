@@ -138,6 +138,7 @@ const ProfilePage = (): React.ReactElement => {
       }
     };
     fetchTasks();
+    // TODO: bug, setLoading runs before fetchTasks finishes
     setLoading(false);
   }, [userId, selectedDate, history, userData, authenticatedUser]);
 
