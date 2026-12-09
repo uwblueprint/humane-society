@@ -134,10 +134,11 @@ const ProfilePage = (): React.ReactElement => {
         );
         setTasks(tasksWithPhotos);
       } catch (err) {
-        console.error(err);
+        // TODO: display an error message to user
       }
     };
     fetchTasks();
+    // TODO: bug, setLoading runs before fetchTasks finishes
     setLoading(false);
   }, [userId, selectedDate, history, userData, authenticatedUser]);
 

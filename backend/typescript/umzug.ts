@@ -9,13 +9,19 @@ const DATABASE_URL =
       process.env.DATABASE_URL!
     : `postgres://${process.env.POSTGRES_USER}:${process.env.POSTGRES_PASSWORD}@${process.env.DB_HOST}:5432/${process.env.POSTGRES_DB_DEV}`;
 
+if (!DATABASE_URL) {
+  throw new Error("DATABASE_URL is required in production");
+}
+
+const modelExtension = process.env.NODE_ENV === "production" ? "js" : "ts";
+
 const sequelize = new Sequelize(DATABASE_URL, {
-  models: [path.join(__dirname, "/*.model.ts")],
+  models: [path.join(__dirname, `/*.model.${modelExtension}`)],
 });
 
 export const migrator = new Umzug({
   migrations: {
-    glob: ["migrations/*.ts", { cwd: __dirname }],
+    glob: ["migrations/*.{ts,js}", { cwd: __dirname }],
   },
   context: sequelize,
   storage: new SequelizeStorage({
