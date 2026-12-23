@@ -333,16 +333,22 @@ const TaskDetailsModal = ({
       const previousUserName = previousUser
         ? `${previousUser.firstName} ${previousUser.lastName}`
         : null;
-      await TaskAPIClient.assignUser(taskId, authenticatedUser?.id ?? null, {
-        previousUserId: taskData?.userId ?? null,
-        actorId: authenticatedUser?.id ?? 0,
-        targetId: taskId,
-        taskTemplateName: templateData?.name ?? "",
-        petName: petData?.name ?? "",
-        oldUserName: previousUserName,
-        newUserName: actorName,
-        actorName,
-      });
+      await TaskAPIClient.assignUser(
+        taskId,
+        authenticatedUser?.id ?? null,
+        {
+          previousUserId: taskData?.userId ?? null,
+          actorId: authenticatedUser?.id ?? 0,
+          targetId: taskId,
+          taskTemplateName: templateData?.name ?? "",
+          petName: petData?.name ?? "",
+          oldUserName: previousUserName,
+          newUserName: actorName,
+          actorName,
+        },
+        instanceDate,
+        true,
+      );
       toast({
         title: "Success",
         description: "Task assigned successfully.",
