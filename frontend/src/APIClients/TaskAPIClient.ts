@@ -95,6 +95,7 @@ const resolveAssignInteractionType = (
   return InteractionType.CHANGED_TASK_ASSIGNEE;
 };
 
+// TODO: force actorName defined
 const assignUser = async (
   taskId: number,
   userId: number | null,
@@ -104,8 +105,8 @@ const assignUser = async (
     targetId: number;
     taskTemplateName: string;
     petName: string;
-    oldUserName?: string;
-    newUserName?: string;
+    oldUserName: string | null;
+    newUserName: string | null;
     actorName?: string;
   },
   occurrenceDate?: string,

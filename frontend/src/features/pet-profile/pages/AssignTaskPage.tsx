@@ -179,7 +179,7 @@ const AssignTaskPage = (): React.ReactElement => {
           targetId: taskId,
           taskTemplateName,
           petName,
-          oldUserName: previousUserName ?? undefined,
+          oldUserName: previousUserName ?? null,
           newUserName: `${selectedUser.firstName} ${selectedUser.lastName}`,
           actorName: `${authenticatedUser?.firstName ?? ""} ${
             authenticatedUser?.lastName ?? ""

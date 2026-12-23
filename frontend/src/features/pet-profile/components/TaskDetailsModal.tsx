@@ -323,15 +323,23 @@ const TaskDetailsModal = ({
   const handleSelfAssignConfirm = async () => {
     setIsAssigning(true);
     try {
+      // TODO: force non-null authenticated user
       const actorName = `${authenticatedUser?.firstName ?? ""} ${
         authenticatedUser?.lastName ?? ""
       }`;
+      const previousUser = taskData?.userId
+        ? await UserAPIClient.get(taskData.userId)
+        : null;
+      const previousUserName = previousUser
+        ? `${previousUser.firstName} ${previousUser.lastName}`
+        : null;
       await TaskAPIClient.assignUser(taskId, authenticatedUser?.id ?? null, {
         previousUserId: taskData?.userId ?? null,
         actorId: authenticatedUser?.id ?? 0,
         targetId: taskId,
         taskTemplateName: templateData?.name ?? "",
         petName: petData?.name ?? "",
+        oldUserName: previousUserName,
         newUserName: actorName,
         actorName,
       });
