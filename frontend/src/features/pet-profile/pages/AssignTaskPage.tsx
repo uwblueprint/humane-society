@@ -167,23 +167,46 @@ const AssignTaskPage = (): React.ReactElement => {
     history.push(`/pet-profile/${petId}`);
   };
 
+  // if user unselected, skips assignment.
+  // if user previously selected, now unselected, unassigns.
+  // otherwise, if selected
+  //    if single and not the same as previous, assigns
+  //    if series, and the same as previous, assigns future tasks
+  // selectedUser: User | null
+  // previousUserId: number | null
+  // single: boolean | undefined
+  // TODO: reduce complexity
   const performAssign = async (single?: boolean) => {
-    if (!selectedUser) return;
+    const isSingleAssign = single !== false;
+    const isAssignmentUnchanged = (selectedUser?.id ?? null) === previousUserId;
+    // note: if not single assign, then confirming scope and clicking "save" should perform assignment on future tasks, even if assignment unchanged
+    if (isSingleAssign && isAssignmentUnchanged) {
+      history.push(`/pet-profile/${petId}`);
+      return;
+    }
+    // task is unassigned or task is assigned
+    // TODO: check if self-assignment possible here for admins?
     try {
+      if (!authenticatedUser) {
+        throw new Error(
+          `Missing required data for task assignment:
+          authenticatedUser: ${authenticatedUser}`,
+        );
+      }
       await TaskAPIClient.assignUser(
         taskId,
         selectedUser?.id ?? null,
         {
           previousUserId,
-          actorId: authenticatedUser?.id ?? 0,
+          actorId: authenticatedUser.id,
           targetId: taskId,
           taskTemplateName,
           petName,
           oldUserName: previousUserName ?? null,
-          newUserName: `${selectedUser.firstName} ${selectedUser.lastName}`,
-          actorName: `${authenticatedUser?.firstName ?? ""} ${
-            authenticatedUser?.lastName ?? ""
-          }`,
+          newUserName: selectedUser
+            ? `${selectedUser.firstName} ${selectedUser.lastName}`
+            : null,
+          actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
         },
         occurrenceDate,
         single,
@@ -200,8 +223,8 @@ const AssignTaskPage = (): React.ReactElement => {
       history.push(`/pet-profile/${petId}`);
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to assign task.",
+        title: "Failed to assign task",
+        description: `${error}`,
         status: "error",
         duration: 3000,
         isClosable: true,

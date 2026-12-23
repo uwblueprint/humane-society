@@ -96,6 +96,7 @@ const resolveAssignInteractionType = (
 };
 
 // TODO: force actorName defined
+// TODO: decide what happens when resolveAssignInteractionType returns null
 const assignUser = async (
   taskId: number,
   userId: number | null,

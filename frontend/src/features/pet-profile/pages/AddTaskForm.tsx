@@ -379,13 +379,19 @@ const AddTaskForm = ({
   };
 
   const handleDeleteSingle = async () => {
-    if (!taskId) return;
     setIsDeleting(true);
     try {
+      if (!authenticatedUser || !selectedTemplate) {
+        throw new Error(
+          `Missing required data for task deletion:
+          authenticatedUser: ${authenticatedUser},
+          selectedTemplate: ${selectedTemplate}`,
+        );
+      }
       await TaskAPIClient.deleteTask(Number(taskId), {
-        actorId: authenticatedUser?.id ?? 0,
+        actorId: authenticatedUser.id,
         targetId: Number(taskId),
-        taskTemplateName: getValues("selectedTemplate")?.name ?? "",
+        taskTemplateName: selectedTemplate.name,
         petName,
       });
       toast({
@@ -397,8 +403,8 @@ const AddTaskForm = ({
       history.push(`/pet-profile/${petId}`);
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to delete task.",
+        title: "Failed to delete task",
+        description: `${error}`,
         status: "error",
         duration: 4000,
         isClosable: true,
@@ -410,9 +416,15 @@ const AddTaskForm = ({
   };
 
   const handleDeleteRecurring = async () => {
-    if (!taskId) return;
     setIsDeleting(true);
     try {
+      if (!authenticatedUser || !selectedTemplate) {
+        throw new Error(
+          `Missing required data for task deletion:
+          authenticatedUser: ${authenticatedUser},
+          selectedTemplate: ${selectedTemplate}`,
+        );
+      }
       const scheduledStartTime =
         occurrenceDate ||
         (getValues("startYear") &&
@@ -427,9 +439,9 @@ const AddTaskForm = ({
         scheduledStartTime,
         deleteRecurringOption === "single",
         {
-          actorId: authenticatedUser?.id ?? 0,
+          actorId: authenticatedUser.id,
           targetId: Number(taskId),
-          taskTemplateName: getValues("selectedTemplate")?.name ?? "",
+          taskTemplateName: selectedTemplate.name,
           petName,
         },
       );
@@ -445,8 +457,8 @@ const AddTaskForm = ({
       history.push(`/pet-profile/${petId}`);
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to delete task.",
+        title: "Failed to delete task",
+        description: `${error}`,
         status: "error",
         duration: 4000,
         isClosable: true,
@@ -457,6 +469,8 @@ const AddTaskForm = ({
     }
   };
 
+  // TODO: split add/edit mode. edit mode has 2 pages, add has 3 pages
+  // TODO: clean up if/else branching
   const handleSave = async (single?: boolean) => {
     if (isEditMode) {
       const isValid = await validateStep2Fields();
@@ -479,8 +493,6 @@ const AddTaskForm = ({
       endYear,
     } = getValues();
 
-    if (!template) return;
-
     const scheduledStartTime = new Date(
       Number(startYear),
       MONTH_NAME_TO_NUMBER[startMonth] - 1,
@@ -489,6 +501,8 @@ const AddTaskForm = ({
       Number(startMinute),
     ).toISOString();
 
+    // if in Add mode, saves on 3rd page (ie. selectedUser is possibly set)
+    // if in Edit mode, saves on 2nd page (ie. selectedUser is never set, must use existingUserId if it exists)
     const userId = isEditMode ? existingUserId : selectedUser?.id ?? null;
     const scheduledEndDate = new Date(
       Number(startYear),
@@ -503,6 +517,13 @@ const AddTaskForm = ({
     const scheduledEndTime = scheduledEndDate.toISOString();
 
     try {
+      if (!authenticatedUser || !template) {
+        throw new Error(
+          `Missing required data for task deletion:
+          authenticatedUser: ${authenticatedUser},
+          selectedTemplate: ${template}`,
+        );
+      }
       let deletedShadowCount = 0;
       if (isEditMode) {
         if (recurrenceData && occurrenceDate) {
@@ -541,9 +562,8 @@ const AddTaskForm = ({
             scheduledEndTime,
             notes: instructions,
           });
-
           const orig = originalTaskValues.current;
-          const actorId = authenticatedUser?.id ?? 0;
+          const actorId = authenticatedUser.id;
           const logPatches: Promise<unknown>[] = [];
           if (orig && orig.scheduledStartTime !== scheduledStartTime) {
             logPatches.push(
