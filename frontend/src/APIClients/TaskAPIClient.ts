@@ -356,10 +356,10 @@ const deleteRecurringTask = async (
         headers: { Authorization: bearerToken },
         params: { date, single },
         data: {
-        ...body,
-        interactionType: InteractionType.DELETED_RECURRING_TASK,
+          ...body,
+          interactionType: InteractionType.DELETED_RECURRING_TASK,
+        },
       },
-    },
     );
     return data;
   } catch (error) {
@@ -367,6 +367,8 @@ const deleteRecurringTask = async (
   }
 };
 
+// TODO: no interaction log wiring
+// TODO: check if possibly undefined fields are needed
 const editRecurringTask = async (
   taskId: number,
   date: string,

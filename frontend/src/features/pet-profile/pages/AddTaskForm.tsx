@@ -30,6 +30,7 @@ import {
 import { RecurrenceTask } from "../../../types/TaskTypes";
 import AuthContext from "../../../contexts/AuthContext";
 
+// TODO: consolidate similar functions as a single helper
 const formatDateForLog = (dateStr?: string): string => {
   if (!dateStr) return "indefinite";
   const d = new Date(dateStr);
@@ -90,6 +91,7 @@ const AddTaskForm = ({
 
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedUser, onSelectUser] = useState<User | null>(null);
+  // TODO: rename to previousUserId for consistency
   const [existingUserId, setExistingUserId] = useState<number | null>(null);
   const originalTaskValues = useRef<{
     notes: string;
@@ -553,6 +555,7 @@ const AddTaskForm = ({
             },
           );
           deletedShadowCount = result.deletedShadowCount ?? 0;
+          // editing: not a recurrence task
         } else {
           await TaskAPIClient.updateTask(Number(taskId), {
             userId,
@@ -565,6 +568,7 @@ const AddTaskForm = ({
           const orig = originalTaskValues.current;
           const actorId = authenticatedUser.id;
           const logPatches: Promise<unknown>[] = [];
+          // if scheduledStartTime changed in edit
           if (orig && orig.scheduledStartTime !== scheduledStartTime) {
             logPatches.push(
               TaskAPIClient.scheduleTask(Number(taskId), {
@@ -578,6 +582,7 @@ const AddTaskForm = ({
               }),
             );
           }
+          // if notes are changed in edit
           if (orig && orig.notes !== instructions) {
             logPatches.push(
               TaskAPIClient.updateNotes(Number(taskId), {
@@ -593,6 +598,7 @@ const AddTaskForm = ({
           }
           await Promise.all(logPatches);
         }
+        // adding task (non-repeating)
       } else if (!isRepeating) {
         await TaskAPIClient.createTask({
           userId,
@@ -602,6 +608,7 @@ const AddTaskForm = ({
           scheduledEndTime,
           notes: instructions,
         });
+        // adding task (repeating)
       } else {
         let endDate: string | null = null;
         if (endMonth && endDay && endYear) {

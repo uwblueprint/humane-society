@@ -622,6 +622,9 @@ class TaskService implements ITaskService {
     return newTask;
   }
 
+  // assigns OR unassigns a user to task/tasks
+  // occurenceDate: always defined if part of recurrence
+  // single: set to true if non-recurring OR single instance of recurrence
   async assignUser(
     id: string,
     user: TaskUserPatchDTO,
@@ -685,6 +688,7 @@ class TaskService implements ITaskService {
       }
     }
 
+    // path: if non-recurring or single instance of recurrence
     let resultingTask: PgTask | null;
     let updateResult: [number, PgTask[]] | null;
     try {

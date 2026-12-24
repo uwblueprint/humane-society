@@ -369,6 +369,7 @@ taskRouter.post(
   },
 );
 
+// TODO: no interaction log wiring
 taskRouter.post(
   "/recurrences/:taskId/edit",
   isAuthorizedByRole(new Set([Role.ANIMAL_BEHAVIOURIST, Role.ADMINISTRATOR])),
@@ -805,6 +806,7 @@ taskRouter.patch(
       !Number.isNaN(new Date(req.query.date).getTime())
         ? new Date(req.query.date)
         : undefined;
+    // TODO: unclear code, undefined = non-recurring, "true" means single, "false" means series
     const single =
       req.query.single === "true" || req.query.single === "false"
         ? req.query.single === "true"
