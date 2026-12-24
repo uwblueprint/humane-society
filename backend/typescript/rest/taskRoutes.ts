@@ -93,6 +93,7 @@ const maybeLogIncompleteTask = async (
   if (incompleteCheckInFlight.has(task.id)) return;
   incompleteCheckInFlight.add(task.id);
   try {
+    // TODO: scheduledStartTime guard shouldn't be necessary, check
     if (!task.scheduledStartTime || task.endTime) return;
     if (
       getUTCDayLabel(task.scheduledStartTime).getTime() >=
@@ -107,6 +108,7 @@ const maybeLogIncompleteTask = async (
     );
     if (alreadyLogged) return;
 
+    // TODO: accessToken guard shouldn't be necessary, check
     const accessToken = getAccessToken(req);
     if (!accessToken) return;
     const actorId = Number(await authService.getUserIdByToken(accessToken));
@@ -145,6 +147,7 @@ const logTaskCreationAssignment = async (
   userId: number,
 ): Promise<void> => {
   try {
+    // TODO: accessToken guard shouldn't be necessary, check
     const accessToken = getAccessToken(req);
     if (!accessToken) return;
     const actorId = Number(await authService.getUserIdByToken(accessToken));
@@ -173,6 +176,7 @@ const logTaskCreationAssignment = async (
   }
 };
 
+// TODO: messy signature, clean up
 // Logs one interaction per changed field on a recurring task edit. Used for
 // both in-place edits and "this and following" splits — in the split case
 // we still log against the original task id, since that's what the user
@@ -190,7 +194,9 @@ const logRecurrenceEditChanges = async (
   cadence: Cadence | undefined,
 ): Promise<void> => {
   try {
+    // TODO: scheduledStartTime guard not necessary
     if (!task.scheduledStartTime) return;
+    // TODO: accessToken guard shouldn't be necessary, check
     const accessToken = getAccessToken(req);
     if (!accessToken) return;
     const actorId = Number(await authService.getUserIdByToken(accessToken));
@@ -232,6 +238,8 @@ const logRecurrenceEditChanges = async (
       await logInteraction(req);
     }
 
+    // TODO: check if recurrence end date == null means removing end date, if so
+    // then we may not be logging the removal of an end date
     if (
       parsedRecurrenceEndDate !== undefined &&
       parsedRecurrenceEndDate !== null &&
@@ -268,6 +276,7 @@ const logRecurrenceEditChanges = async (
       await logInteraction(req);
     }
 
+    // TODO: req body unnecessarily altered and restored, potential bug
     req.body = originalBody;
   } catch (err: unknown) {
     // eslint-disable-next-line no-console
@@ -370,6 +379,7 @@ taskRouter.post(
 );
 
 // TODO: no interaction log wiring
+// TODO: add proper validator before route
 taskRouter.post(
   "/recurrences/:taskId/edit",
   isAuthorizedByRole(new Set([Role.ANIMAL_BEHAVIOURIST, Role.ADMINISTRATOR])),
@@ -847,6 +857,7 @@ taskRouter.patch(
       const Task = await taskService.scheduleTask(id, {
         time: body.scheduledStartTime,
       });
+      // TODO: logging before response? check (happens multiple times here)
       await logInteraction(req);
       res.status(200).json(Task);
     } catch (e: unknown) {
