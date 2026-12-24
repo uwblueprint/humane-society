@@ -91,7 +91,7 @@ const InteractionService = {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error("Error checking existing interaction:", err);
-      return false;
+      throw err;
     }
   },
 
