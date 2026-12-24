@@ -136,14 +136,14 @@ const maybeLogIncompleteTask = async (
   }
 };
 
+// TODO: pass in explicit parameters instead of req directly
 // Logs ASSIGNED_TASK / SELF_ASSIGNED_TASK when a task is created with an
 // assignee already picked, since createTask never hits /assign-user.
 const logTaskCreationAssignment = async (
   req: Request,
   taskId: number,
-  userId: number | null | undefined,
+  userId: number,
 ): Promise<void> => {
-  if (!userId) return;
   try {
     const accessToken = getAccessToken(req);
     if (!accessToken) return;
@@ -356,7 +356,9 @@ taskRouter.post(
         notes: body.notes,
       });
       res.status(201).json(newTask);
-      await logTaskCreationAssignment(req, newTask.id, body.userId);
+      if (!body.userId) {
+        await logTaskCreationAssignment(req, newTask.id, body.userId);
+      }
     } catch (error: unknown) {
       if (error instanceof NotFoundError) {
         res.status(404).send(getErrorMessage(error));

@@ -29,6 +29,7 @@ const taskTemplateService: ITaskTemplateService = new TaskTemplateService();
 const userService = new UserService();
 const authService: IAuthService = new AuthService(userService);
 
+// TODO: consolidate with version in taskRoutes.ts
 // Logs ASSIGNED_TASK / SELF_ASSIGNED_TASK when a recurring task is created
 // (or recurrence is added to a task) with an assignee already picked, since
 // these routes never go through the /assign-user route.
@@ -37,9 +38,8 @@ const logTaskCreationAssignment = async (
   taskId: number,
   petId: number,
   taskTemplateId: number,
-  userId: number | null | undefined,
+  userId: number,
 ): Promise<void> => {
-  if (!userId) return;
   try {
     const accessToken = getAccessToken(req);
     if (!accessToken) return;
@@ -95,13 +95,15 @@ recurrenceRouter.post(
         },
       });
       res.status(201).json(newRecurringTask);
-      await logTaskCreationAssignment(
-        req,
-        newRecurringTask.id,
-        body.task.petId,
-        body.task.taskTemplateId,
-        body.task.userId,
-      );
+      if (!body.task.userId) {
+        await logTaskCreationAssignment(
+          req,
+          newRecurringTask.id,
+          body.task.petId,
+          body.task.taskTemplateId,
+          body.task.userId,
+        );
+      }
     } catch (error: unknown) {
       res.status(500).send(getErrorMessage(error));
     }
