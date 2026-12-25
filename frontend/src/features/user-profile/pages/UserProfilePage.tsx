@@ -135,6 +135,8 @@ const ProfilePage = (): React.ReactElement => {
         setTasks(tasksWithPhotos);
       } catch (err) {
         // TODO: display an error message to user
+        // eslint-disable-next-line no-console
+        console.error(err);
       }
     };
     fetchTasks();
