@@ -103,32 +103,31 @@ const AssignTaskPage = (): React.ReactElement => {
     getPetColorLevel();
   }, [petId]);
 
-  // fetch task/pet/template details needed for interaction logging
-  const getTaskContext = async () => {
-    try {
-      const task = await TaskAPIClient.getTask(taskId);
-      const [template, pet] = await Promise.all([
-        TaskTemplateAPIClient.getTaskTemplate(task.taskTemplateId),
-        PetAPIClient.getPet(task.petId),
-      ]);
-      setTaskTemplateName(template.name);
-      setPetName(pet.name);
-      setPreviousUserId(task.userId ?? null);
-      if (task.userId) {
-        const previousUser = await UserAPIClient.get(task.userId);
-        setPreviousUserName(
-          `${previousUser.firstName} ${previousUser.lastName}`,
-        );
-      }
-    } catch (error) {
-      setErrorMessage(`${error}`);
-    }
-  };
-
   useEffect(() => {
     const checkRecurring = async () => {
       const recurrence = await TaskAPIClient.getRecurrence(taskId);
       setIsRecurring(recurrence !== null);
+    };
+    // fetch task/pet/template details needed for interaction logging
+    const getTaskContext = async () => {
+      try {
+        const task = await TaskAPIClient.getTask(taskId);
+        const [template, pet] = await Promise.all([
+          TaskTemplateAPIClient.getTaskTemplate(task.taskTemplateId),
+          PetAPIClient.getPet(task.petId),
+        ]);
+        setTaskTemplateName(template.name);
+        setPetName(pet.name);
+        setPreviousUserId(task.userId ?? null);
+        if (task.userId) {
+          const previousUser = await UserAPIClient.get(task.userId);
+          setPreviousUserName(
+            `${previousUser.firstName} ${previousUser.lastName}`,
+          );
+        }
+      } catch (error) {
+        setErrorMessage(`${error}`);
+      }
     };
     checkRecurring();
     getTaskContext();
