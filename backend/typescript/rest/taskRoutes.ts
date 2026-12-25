@@ -238,14 +238,13 @@ const logRecurrenceEditChanges = async (
       await logInteraction(req);
     }
 
-    // TODO: check if recurrence end date == null means removing end date, if so
-    // then we may not be logging the removal of an end date
     if (
       parsedRecurrenceEndDate !== undefined &&
-      parsedRecurrenceEndDate !== null &&
-      (!recurrence.endDate ||
-        new Date(recurrence.endDate).getTime() !==
-          parsedRecurrenceEndDate.getTime())
+      ((parsedRecurrenceEndDate === null && recurrence.endDate != null) ||
+        (parsedRecurrenceEndDate !== null &&
+          (!recurrence.endDate ||
+            new Date(recurrence.endDate).getTime() !==
+              parsedRecurrenceEndDate.getTime())))
     ) {
       req.body = {
         ...logFields,
