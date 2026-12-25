@@ -64,6 +64,7 @@ const logTaskCreationAssignment = async (
     };
     await logInteraction(req);
   } catch (err: unknown) {
+    // eslint-disable-next-line no-console
     console.error("Failed to log task creation assignment:", err);
   }
 };
