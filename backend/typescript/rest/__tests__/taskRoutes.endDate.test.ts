@@ -77,6 +77,15 @@ const makeReq = (body: unknown): Request =>
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 describe("POST /tasks/recurrences/:taskId/edit — recurrence endDate logging", () => {
+  beforeAll(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-01-01T12:00:00.000Z"));
+  });
+
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
   const mockTaskServiceProto =
     TaskService.prototype as jest.Mocked<TaskService>;
   const mockPetServiceProto = PetService.prototype as jest.Mocked<PetService>;
@@ -101,6 +110,9 @@ describe("POST /tasks/recurrences/:taskId/edit — recurrence endDate logging", 
   beforeEach(() => {
     mockTaskServiceProto.getTask.mockResolvedValue(seedTask as any);
     mockTaskServiceProto.updateTask.mockResolvedValue(seedTask as any);
+    mockTaskServiceProto.reconcileShadows.mockResolvedValue({
+      deletedCount: 0,
+    } as any);
     mockPetServiceProto.getPet.mockResolvedValue({ name: "Fido" } as any);
     mockTaskTemplateServiceProto.getTaskTemplate.mockResolvedValue({
       taskName: "Feed",
