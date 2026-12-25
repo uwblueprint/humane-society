@@ -1,19 +1,22 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useContext } from "react";
 import { useHistory, useLocation, useParams } from "react-router-dom";
 import { Flex, Text, useToast } from "@chakra-ui/react";
 import { ChevronLeftIcon } from "@chakra-ui/icons";
 import Button from "../../../components/common/Button";
 import UserAPIClient from "../../../APIClients/UserAPIClient";
 import TaskAPIClient from "../../../APIClients/TaskAPIClient";
+import TaskTemplateAPIClient from "../../../APIClients/TaskTemplateAPIClient";
+import PetAPIClient from "../../../APIClients/PetAPIClient";
 import { User } from "../../../types/UserTypes";
 import UserRoles from "../../../constants/UserConstants";
 import UserSelection from "../components/UserSelection";
-import PetAPIClient from "../../../APIClients/PetAPIClient";
 import AssignTaskScopeModal from "../components/AssignTaskScopeModal";
 import { isPastDay } from "../../../utils/taskStatusUtils";
+import AuthContext from "../../../contexts/AuthContext";
 
 const AssignTaskPage = (): React.ReactElement => {
   const history = useHistory();
+  const { authenticatedUser } = useContext(AuthContext);
   const location = useLocation<{ preselectedUser?: User }>();
   const params = useParams<{ id: string; taskId: string }>();
   const petId = Number(params.id);
@@ -37,6 +40,10 @@ const AssignTaskPage = (): React.ReactElement => {
     selectedUser.colorLevel < petColorLevel;
   const [isRecurring, setIsRecurring] = useState<boolean>(false);
   const [showScopeModal, setShowScopeModal] = useState<boolean>(false);
+  const [previousUserId, setPreviousUserId] = useState<number | null>(null);
+  const [previousUserName, setPreviousUserName] = useState<string | null>(null);
+  const [taskTemplateName, setTaskTemplateName] = useState<string>("");
+  const [petName, setPetName] = useState<string>("");
 
   const usersPerPage = 10;
 
@@ -101,7 +108,29 @@ const AssignTaskPage = (): React.ReactElement => {
       const recurrence = await TaskAPIClient.getRecurrence(taskId);
       setIsRecurring(recurrence !== null);
     };
+    // fetch task/pet/template details needed for interaction logging
+    const getTaskContext = async () => {
+      try {
+        const task = await TaskAPIClient.getTask(taskId);
+        const [template, pet] = await Promise.all([
+          TaskTemplateAPIClient.getTaskTemplate(task.taskTemplateId),
+          PetAPIClient.getPet(task.petId),
+        ]);
+        setTaskTemplateName(template.name);
+        setPetName(pet.name);
+        setPreviousUserId(task.userId ?? null);
+        if (task.userId) {
+          const previousUser = await UserAPIClient.get(task.userId);
+          setPreviousUserName(
+            `${previousUser.firstName} ${previousUser.lastName}`,
+          );
+        }
+      } catch (error) {
+        setErrorMessage(`${error}`);
+      }
+    };
     checkRecurring();
+    getTaskContext();
   }, [taskId]);
 
   // filters users based on search
@@ -137,12 +166,47 @@ const AssignTaskPage = (): React.ReactElement => {
     history.push(`/pet-profile/${petId}`);
   };
 
+  // if user unselected, skips assignment.
+  // if user previously selected, now unselected, unassigns.
+  // otherwise, if selected
+  //    if single and not the same as previous, assigns
+  //    if series, and the same as previous, assigns future tasks
+  // selectedUser: User | null
+  // previousUserId: number | null
+  // single: boolean | undefined
+  // TODO: reduce complexity
   const performAssign = async (single?: boolean) => {
+    const isSingleAssign = single !== false;
+    const isAssignmentUnchanged = (selectedUser?.id ?? null) === previousUserId;
+    // note: if not single assign, then confirming scope and clicking "save" should perform assignment on future tasks, even if assignment unchanged
+    if (isSingleAssign && isAssignmentUnchanged) {
+      history.push(`/pet-profile/${petId}`);
+      return;
+    }
+    // task is unassigned or task is assigned
+    // TODO: check if self-assignment possible here for admins?
     try {
+      if (!authenticatedUser) {
+        throw new Error(
+          `Missing required data for task assignment:
+          authenticatedUser: ${authenticatedUser}`,
+        );
+      }
       await TaskAPIClient.assignUser(
         taskId,
         selectedUser?.id ?? null,
-        undefined,
+        {
+          previousUserId,
+          actorId: authenticatedUser.id,
+          targetId: taskId,
+          taskTemplateName,
+          petName,
+          oldUserName: previousUserName ?? null,
+          newUserName: selectedUser
+            ? `${selectedUser.firstName} ${selectedUser.lastName}`
+            : null,
+          actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
+        },
         occurrenceDate,
         single,
       );
@@ -158,8 +222,8 @@ const AssignTaskPage = (): React.ReactElement => {
       history.push(`/pet-profile/${petId}`);
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to assign task.",
+        title: "Failed to assign task",
+        description: `${error}`,
         status: "error",
         duration: 3000,
         isClosable: true,

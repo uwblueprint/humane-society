@@ -7,7 +7,7 @@ import {
   useToast,
   UseToastOptions,
 } from "@chakra-ui/react";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useHistory, useParams, useLocation } from "react-router-dom";
 import Button from "../../../components/common/Button";
@@ -28,6 +28,16 @@ import {
   startOfLocalDay,
 } from "../../../utils/taskStatusUtils";
 import { RecurrenceTask } from "../../../types/TaskTypes";
+import AuthContext from "../../../contexts/AuthContext";
+
+// TODO: consolidate similar functions as a single helper
+const formatDateForLog = (dateStr?: string): string => {
+  if (!dateStr) return "indefinite";
+  const d = new Date(dateStr);
+  return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(
+    d.getDate(),
+  ).padStart(2, "0")}/${d.getFullYear()}`;
+};
 
 interface AddTaskFormProps {
   petId: number;
@@ -73,6 +83,7 @@ const AddTaskForm = ({
 }: AddTaskFormProps): React.ReactElement => {
   const history = useHistory();
   const toast = useToast();
+  const { authenticatedUser } = useContext(AuthContext);
   const { taskId } = useParams<{ taskId: string }>();
   const location = useLocation();
   const occurrenceDate =
@@ -80,7 +91,12 @@ const AddTaskForm = ({
 
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedUser, onSelectUser] = useState<User | null>(null);
+  // TODO: rename to previousUserId for consistency
   const [existingUserId, setExistingUserId] = useState<number | null>(null);
+  const originalTaskValues = useRef<{
+    notes: string;
+    scheduledStartTime?: string;
+  } | null>(null);
   const [showEditScopeModal, setShowEditScopeModal] = useState(false);
   const [initialRecurrence, setInitialRecurrence] = useState<{
     days: string[];
@@ -146,6 +162,10 @@ const AddTaskForm = ({
         setExistingUserId(task.userId ?? null);
         setRecurrenceData(recurrence);
         setAnchorScheduledStartTime(task.scheduledStartTime ?? null);
+        originalTaskValues.current = {
+          notes: task.notes ?? "",
+          scheduledStartTime: task.scheduledStartTime,
+        };
         const template = await TaskTemplateAPIClient.getTaskTemplate(
           task.taskTemplateId,
         );
@@ -361,10 +381,21 @@ const AddTaskForm = ({
   };
 
   const handleDeleteSingle = async () => {
-    if (!taskId) return;
     setIsDeleting(true);
     try {
-      await TaskAPIClient.deleteTask(Number(taskId));
+      if (!authenticatedUser || !selectedTemplate) {
+        throw new Error(
+          `Missing required data for task deletion:
+          authenticatedUser: ${authenticatedUser},
+          selectedTemplate: ${selectedTemplate}`,
+        );
+      }
+      await TaskAPIClient.deleteTask(Number(taskId), {
+        actorId: authenticatedUser.id,
+        targetId: Number(taskId),
+        taskTemplateName: selectedTemplate.name,
+        petName,
+      });
       toast({
         title: "Task deleted!",
         status: "success",
@@ -374,8 +405,8 @@ const AddTaskForm = ({
       history.push(`/pet-profile/${petId}`);
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to delete task.",
+        title: "Failed to delete task",
+        description: `${error}`,
         status: "error",
         duration: 4000,
         isClosable: true,
@@ -387,9 +418,15 @@ const AddTaskForm = ({
   };
 
   const handleDeleteRecurring = async () => {
-    if (!taskId) return;
     setIsDeleting(true);
     try {
+      if (!authenticatedUser || !selectedTemplate) {
+        throw new Error(
+          `Missing required data for task deletion:
+          authenticatedUser: ${authenticatedUser},
+          selectedTemplate: ${selectedTemplate}`,
+        );
+      }
       const scheduledStartTime =
         occurrenceDate ||
         (getValues("startYear") &&
@@ -403,6 +440,12 @@ const AddTaskForm = ({
         Number(taskId),
         scheduledStartTime,
         deleteRecurringOption === "single",
+        {
+          actorId: authenticatedUser.id,
+          targetId: Number(taskId),
+          taskTemplateName: selectedTemplate.name,
+          petName,
+        },
       );
       const deletedShadowCount = result.deletedShadowCount ?? 0;
       toast({
@@ -416,8 +459,8 @@ const AddTaskForm = ({
       history.push(`/pet-profile/${petId}`);
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to delete task.",
+        title: "Failed to delete task",
+        description: `${error}`,
         status: "error",
         duration: 4000,
         isClosable: true,
@@ -428,6 +471,8 @@ const AddTaskForm = ({
     }
   };
 
+  // TODO: split add/edit mode. edit mode has 2 pages, add has 3 pages
+  // TODO: clean up if/else branching
   const handleSave = async (single?: boolean) => {
     if (isEditMode) {
       const isValid = await validateStep2Fields();
@@ -450,8 +495,6 @@ const AddTaskForm = ({
       endYear,
     } = getValues();
 
-    if (!template) return;
-
     const scheduledStartTime = new Date(
       Number(startYear),
       MONTH_NAME_TO_NUMBER[startMonth] - 1,
@@ -460,6 +503,8 @@ const AddTaskForm = ({
       Number(startMinute),
     ).toISOString();
 
+    // if in Add mode, saves on 3rd page (ie. selectedUser is possibly set)
+    // if in Edit mode, saves on 2nd page (ie. selectedUser is never set, must use existingUserId if it exists)
     const userId = isEditMode ? existingUserId : selectedUser?.id ?? null;
     const scheduledEndDate = new Date(
       Number(startYear),
@@ -474,6 +519,13 @@ const AddTaskForm = ({
     const scheduledEndTime = scheduledEndDate.toISOString();
 
     try {
+      if (!authenticatedUser || !template) {
+        throw new Error(
+          `Missing required data for task deletion:
+          authenticatedUser: ${authenticatedUser},
+          selectedTemplate: ${template}`,
+        );
+      }
       let deletedShadowCount = 0;
       if (isEditMode) {
         if (recurrenceData && occurrenceDate) {
@@ -503,6 +555,7 @@ const AddTaskForm = ({
             },
           );
           deletedShadowCount = result.deletedShadowCount ?? 0;
+          // editing: not a recurrence task
         } else {
           await TaskAPIClient.updateTask(Number(taskId), {
             userId,
@@ -512,7 +565,40 @@ const AddTaskForm = ({
             scheduledEndTime,
             notes: instructions,
           });
+          const orig = originalTaskValues.current;
+          const actorId = authenticatedUser.id;
+          const logPatches: Promise<unknown>[] = [];
+          // if scheduledStartTime changed in edit
+          if (orig && orig.scheduledStartTime !== scheduledStartTime) {
+            logPatches.push(
+              TaskAPIClient.scheduleTask(Number(taskId), {
+                scheduledStartTime,
+                actorId,
+                targetId: Number(taskId),
+                taskTemplateName: template.name,
+                petName,
+                oldDate: formatDateForLog(orig.scheduledStartTime),
+                newDate: formatDateForLog(scheduledStartTime),
+              }),
+            );
+          }
+          // if notes are changed in edit
+          if (orig && orig.notes !== instructions) {
+            logPatches.push(
+              TaskAPIClient.updateNotes(Number(taskId), {
+                notes: instructions,
+                actorId,
+                targetId: Number(taskId),
+                taskTemplateName: template.name,
+                petName,
+                oldInstructions: orig.notes,
+                newInstructions: instructions,
+              }),
+            );
+          }
+          await Promise.all(logPatches);
         }
+        // adding task (non-repeating)
       } else if (!isRepeating) {
         await TaskAPIClient.createTask({
           userId,
@@ -522,6 +608,7 @@ const AddTaskForm = ({
           scheduledEndTime,
           notes: instructions,
         });
+        // adding task (repeating)
       } else {
         let endDate: string | null = null;
         if (endMonth && endDay && endYear) {
