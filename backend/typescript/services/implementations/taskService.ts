@@ -351,7 +351,7 @@ class TaskService implements ITaskService {
   async generateRecurringInstanceForData(
     taskId: string,
     date: Date,
-  ): Promise<TaskResponseDTO> {
+  ): Promise<TaskResponseDTO | null> {
     try {
       const task = await PgTask.findByPk(taskId, { raw: true });
       const recurrence = await PgRecurrenceTask.findOne({
@@ -366,9 +366,7 @@ class TaskService implements ITaskService {
       const actualStart = new Date(task.scheduled_start_time);
       const anchorDayLabel = getShelterDayLabelInUTC(actualStart);
       if (!matchesRecurrenceRule(anchorDayLabel, date, recurrence)) {
-        throw new Error(
-          "Given date does not match the recurrence rule (before the start date, after the end date, excluded, or off-pattern).",
-        );
+        return null;
       }
 
       const occurrenceDate = buildShelterInstant(date, actualStart);
@@ -414,10 +412,18 @@ class TaskService implements ITaskService {
         where: { task_id: id },
       });
       if (recurrence) {
-        return this.generateRecurringInstanceForData(
+        const instance = await this.generateRecurringInstanceForData(
           id,
           getShelterDayLabelInUTC(date),
         );
+
+        if (!instance) {
+          throw new NotFoundError(
+            `No occurrence of task ${id} exists on ${date.toISOString()}`,
+          );
+        }
+
+        return instance;
       }
     }
 
@@ -1144,8 +1150,9 @@ class TaskService implements ITaskService {
 
       const results = await Promise.all(
         recurringTasks.map((task) =>
-          this.generateRecurringInstanceForData(task.id, selectedDateObj)
-            .then(async (instance): Promise<TaskResponseDTOForDate> => {
+          this.generateRecurringInstanceForData(task.id, selectedDateObj).then(
+            async (instance): Promise<TaskResponseDTOForDate | null> => {
+              if (!instance) return null;
               const anchorDurationMs =
                 task.scheduled_start_time && task.scheduled_end_time
                   ? task.scheduled_end_time.getTime() -
@@ -1197,8 +1204,8 @@ class TaskService implements ITaskService {
                 notes: task.notes,
                 isRecurring: true,
               };
-            })
-            .catch(() => null),
+            },
+          ),
         ),
       );
 

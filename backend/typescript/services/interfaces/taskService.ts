@@ -112,7 +112,7 @@ export interface ITaskService {
   generateRecurringInstanceForData(
     taskId: string,
     date: Date,
-  ): Promise<TaskResponseDTO>;
+  ): Promise<TaskResponseDTO | null>;
 
   /**
    * retrieve the Task with the given id
