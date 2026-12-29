@@ -414,8 +414,7 @@ const TaskDetailsModal = ({
         {
           startTime: new Date().toISOString(),
           actorId: authenticatedUser.id,
-          // TODO: bug, not a task id
-          targetId: taskData?.petId ?? 0,
+          targetId: taskId,
           taskTemplateName: templateData?.name ?? "",
           petName: petData?.name ?? "",
           actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
