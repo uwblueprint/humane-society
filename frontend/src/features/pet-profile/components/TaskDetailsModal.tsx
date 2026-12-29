@@ -211,13 +211,21 @@ const TaskDetailsModal = ({
   );
 
   const handleCompleteTask = async () => {
+    // TODO: remove guard after explicit modal loading failure state added
+    if (!templateData || !petData) {
+      throw new Error(
+        `Cannot start task ${taskId}: missing required task details ` +
+          `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+          `petData: ${petData ? "loaded" : "missing"}).`,
+      );
+    }
     try {
       await TaskAPIClient.endTask(taskId, {
         endTime: new Date().toISOString(),
         actorId: authenticatedUser.id,
         targetId: taskId,
-        taskTemplateName: templateData?.name ?? "",
-        petName: petData?.name ?? "",
+        taskTemplateName: templateData.name,
+        petName: petData.name,
         actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
       });
       toast({
@@ -228,11 +236,13 @@ const TaskDetailsModal = ({
       });
       onTaskCompleted();
     } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to complete task:", e);
       toast({
         title: "Error",
-        description: "Failed to complete task",
+        description: "Failed to complete task. Please reload and try again.",
         status: "error",
-        duration: 3000,
+        duration: 5000,
         isClosable: true,
       });
     }
@@ -302,9 +312,10 @@ const TaskDetailsModal = ({
       } catch (error) {
         toast({
           title: "Error",
-          description: "Failed to fetch task details",
+          description:
+            "Failed to fetch task details. Please reload and try again.",
           status: "error",
-          duration: 3000,
+          duration: 5000,
           isClosable: true,
         });
       } finally {
@@ -320,6 +331,14 @@ const TaskDetailsModal = ({
   }, [isOpen, fetchData]);
 
   const handleSelfAssignConfirm = async () => {
+    // TODO: remove guard after explicit modal loading failure state added
+    if (!templateData || !petData) {
+      throw new Error(
+        `Cannot start task ${taskId}: missing required task details ` +
+          `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+          `petData: ${petData ? "loaded" : "missing"}).`,
+      );
+    }
     setIsAssigning(true);
     try {
       const actorName = `${authenticatedUser.firstName} ${authenticatedUser.lastName}`;
@@ -336,8 +355,8 @@ const TaskDetailsModal = ({
           previousUserId: taskData?.userId ?? null,
           actorId: authenticatedUser.id,
           targetId: taskId,
-          taskTemplateName: templateData?.name ?? "",
-          petName: petData?.name ?? "",
+          taskTemplateName: templateData.name,
+          petName: petData.name,
           oldUserName: previousUserName,
           newUserName: actorName,
           actorName,
@@ -355,11 +374,13 @@ const TaskDetailsModal = ({
       await fetchData(false); // silent refresh so the modal reflects the new assigned state
       onTaskUpdated?.(); // refresh the parent task table so the row reflects the assignment
     } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to assign task:", error);
       toast({
         title: "Error",
-        description: "Failed to assign task.",
+        description: "Failed to assign task. Please reload and try again.",
         status: "error",
-        duration: 3000,
+        duration: 5000,
         isClosable: true,
       });
     } finally {
@@ -409,14 +430,22 @@ const TaskDetailsModal = ({
 
   const handleStart = async () => {
     try {
+      // TODO: remove guard after explicit modal loading failure state added
+      if (!templateData || !petData) {
+        throw new Error(
+          `Cannot start task ${taskId}: missing required task details ` +
+            `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+            `petData: ${petData ? "loaded" : "missing"}).`,
+        );
+      }
       await TaskAPIClient.startTask(
         taskId,
         {
           startTime: new Date().toISOString(),
           actorId: authenticatedUser.id,
           targetId: taskId,
-          taskTemplateName: templateData?.name ?? "",
-          petName: petData?.name ?? "",
+          taskTemplateName: templateData.name,
+          petName: petData.name,
           actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
         },
         instanceDate,
@@ -430,11 +459,13 @@ const TaskDetailsModal = ({
         isClosable: true,
       });
     } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to start task:", e);
       toast({
         title: "Error",
-        description: "Failed to start task",
+        description: "Failed to start task. Please reload and try again.",
         status: "error",
-        duration: 3000,
+        duration: 5000,
         isClosable: true,
       });
     }
@@ -442,14 +473,22 @@ const TaskDetailsModal = ({
 
   const handleRestart = async () => {
     try {
+      // TODO: remove guard after explicit modal loading failure state added
+      if (!templateData || !petData) {
+        throw new Error(
+          `Cannot start task ${taskId}: missing required task details ` +
+            `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+            `petData: ${petData ? "loaded" : "missing"}).`,
+        );
+      }
       await TaskAPIClient.startTask(
         taskId,
         {
           startTime: new Date().toISOString(),
           actorId: authenticatedUser.id,
           targetId: taskId,
-          taskTemplateName: templateData?.name ?? "",
-          petName: petData?.name ?? "",
+          taskTemplateName: templateData.name,
+          petName: petData.name,
           actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
           isRestart: true,
         },
@@ -464,11 +503,13 @@ const TaskDetailsModal = ({
         isClosable: true,
       });
     } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to start task:", e);
       toast({
         title: "Error",
-        description: "Failed to restart task",
+        description: "Failed to restart task. Please reload and try again.",
         status: "error",
-        duration: 3000,
+        duration: 5000,
         isClosable: true,
       });
     }
