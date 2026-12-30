@@ -63,17 +63,18 @@ const taskCategoryIcons: Record<TaskCategory, React.ElementType> = {
   [TaskCategory.MISC]: MiscIcon,
 };
 
+// TODO: technically, seems petData should be loaded upon call, check
 const userQualifiesForPet = (
-  user: AuthenticatedUser | null | undefined,
+  user: NonNullable<AuthenticatedUser>,
   pet: Pet | null | undefined,
 ) => {
-  if (!user || !pet) return false;
+  if (!pet) return false;
   return user.colorLevel >= pet.colorLevel;
 };
 
 interface AssigneeDisplayProps {
   assigneeData: User | null;
-  authenticatedUser?: AuthenticatedUser | null;
+  authenticatedUser: NonNullable<AuthenticatedUser>;
   taskData: PetTask | null;
 }
 
@@ -83,10 +84,10 @@ const AssigneeDisplay = ({
   taskData,
 }: AssigneeDisplayProps): React.ReactElement => {
   const status = getTaskDetailedStatus(taskData, authenticatedUser);
-  const isSelf = authenticatedUser?.id === assigneeData?.id;
+  const isSelf = authenticatedUser.id === assigneeData?.id;
   const isVolunteerOrStaff =
-    authenticatedUser?.role === UserRoles.VOLUNTEER ||
-    authenticatedUser?.role === UserRoles.STAFF;
+    authenticatedUser.role === UserRoles.VOLUNTEER ||
+    authenticatedUser.role === UserRoles.STAFF;
 
   const showStatusLabel =
     status &&
@@ -165,7 +166,8 @@ const TaskDetailsModal = ({
   onTaskCompleted,
   onTaskUpdated,
 }: TaskDetailsModalProps): React.ReactElement => {
-  const { authenticatedUser } = useContext(AuthContext);
+  const { authenticatedUser: contextUser } = useContext(AuthContext);
+  const authenticatedUser = contextUser as NonNullable<AuthenticatedUser>;
   const toast = useToast();
   const history = useHistory();
 
@@ -185,12 +187,12 @@ const TaskDetailsModal = ({
   const status = getTaskDetailedStatus(taskData, authenticatedUser);
 
   const isAdminOrBehaviourist =
-    authenticatedUser?.role === UserRoles.ADMIN ||
-    authenticatedUser?.role === UserRoles.BEHAVIOURIST;
+    authenticatedUser.role === UserRoles.ADMIN ||
+    authenticatedUser.role === UserRoles.BEHAVIOURIST;
 
   const isVolunteerOrStaff =
-    authenticatedUser?.role === UserRoles.VOLUNTEER ||
-    authenticatedUser?.role === UserRoles.STAFF;
+    authenticatedUser.role === UserRoles.VOLUNTEER ||
+    authenticatedUser.role === UserRoles.STAFF;
 
   const isPetOccupied = petTasks.some(
     (t) =>
@@ -209,16 +211,22 @@ const TaskDetailsModal = ({
   );
 
   const handleCompleteTask = async () => {
+    // TODO: remove guard after explicit modal loading failure state added
+    if (!templateData || !petData) {
+      throw new Error(
+        `Cannot start task ${taskId}: missing required task details ` +
+          `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+          `petData: ${petData ? "loaded" : "missing"}).`,
+      );
+    }
     try {
       await TaskAPIClient.endTask(taskId, {
         endTime: new Date().toISOString(),
-        actorId: authenticatedUser?.id ?? 0,
+        actorId: authenticatedUser.id,
         targetId: taskId,
-        taskTemplateName: templateData?.name ?? "",
-        petName: petData?.name ?? "",
-        actorName: `${authenticatedUser?.firstName ?? ""} ${
-          authenticatedUser?.lastName ?? ""
-        }`,
+        taskTemplateName: templateData.name,
+        petName: petData.name,
+        actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
       });
       toast({
         title: "Task completed",
@@ -228,11 +236,13 @@ const TaskDetailsModal = ({
       });
       onTaskCompleted();
     } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to complete task:", e);
       toast({
         title: "Error",
-        description: "Failed to complete task",
+        description: "Failed to complete task. Please reload and try again.",
         status: "error",
-        duration: 3000,
+        duration: 5000,
         isClosable: true,
       });
     }
@@ -283,9 +293,8 @@ const TaskDetailsModal = ({
         }
 
         if (
-          authenticatedUser &&
-          (authenticatedUser.role === UserRoles.VOLUNTEER ||
-            authenticatedUser.role === UserRoles.STAFF)
+          authenticatedUser.role === UserRoles.VOLUNTEER ||
+          authenticatedUser.role === UserRoles.STAFF
         ) {
           const today = new Date();
           const todayString = [
@@ -303,9 +312,10 @@ const TaskDetailsModal = ({
       } catch (error) {
         toast({
           title: "Error",
-          description: "Failed to fetch task details",
+          description:
+            "Failed to fetch task details. Please reload and try again.",
           status: "error",
-          duration: 3000,
+          duration: 5000,
           isClosable: true,
         });
       } finally {
@@ -321,12 +331,17 @@ const TaskDetailsModal = ({
   }, [isOpen, fetchData]);
 
   const handleSelfAssignConfirm = async () => {
+    // TODO: remove guard after explicit modal loading failure state added
+    if (!templateData || !petData) {
+      throw new Error(
+        `Cannot start task ${taskId}: missing required task details ` +
+          `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+          `petData: ${petData ? "loaded" : "missing"}).`,
+      );
+    }
     setIsAssigning(true);
     try {
-      // TODO: force non-null authenticated user
-      const actorName = `${authenticatedUser?.firstName ?? ""} ${
-        authenticatedUser?.lastName ?? ""
-      }`;
+      const actorName = `${authenticatedUser.firstName} ${authenticatedUser.lastName}`;
       const previousUser = taskData?.userId
         ? await UserAPIClient.get(taskData.userId)
         : null;
@@ -335,13 +350,13 @@ const TaskDetailsModal = ({
         : null;
       await TaskAPIClient.assignUser(
         taskId,
-        authenticatedUser?.id ?? null,
+        authenticatedUser.id,
         {
           previousUserId: taskData?.userId ?? null,
-          actorId: authenticatedUser?.id ?? 0,
+          actorId: authenticatedUser.id,
           targetId: taskId,
-          taskTemplateName: templateData?.name ?? "",
-          petName: petData?.name ?? "",
+          taskTemplateName: templateData.name,
+          petName: petData.name,
           oldUserName: previousUserName,
           newUserName: actorName,
           actorName,
@@ -359,11 +374,13 @@ const TaskDetailsModal = ({
       await fetchData(false); // silent refresh so the modal reflects the new assigned state
       onTaskUpdated?.(); // refresh the parent task table so the row reflects the assignment
     } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to assign task:", error);
       toast({
         title: "Error",
-        description: "Failed to assign task.",
+        description: "Failed to assign task. Please reload and try again.",
         status: "error",
-        duration: 3000,
+        duration: 5000,
         isClosable: true,
       });
     } finally {
@@ -413,17 +430,23 @@ const TaskDetailsModal = ({
 
   const handleStart = async () => {
     try {
+      // TODO: remove guard after explicit modal loading failure state added
+      if (!templateData || !petData) {
+        throw new Error(
+          `Cannot start task ${taskId}: missing required task details ` +
+            `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+            `petData: ${petData ? "loaded" : "missing"}).`,
+        );
+      }
       await TaskAPIClient.startTask(
         taskId,
         {
           startTime: new Date().toISOString(),
-          actorId: authenticatedUser?.id ?? 0,
+          actorId: authenticatedUser.id,
           targetId: taskId,
-          taskTemplateName: templateData?.name ?? "",
-          petName: petData?.name ?? "",
-          actorName: `${authenticatedUser?.firstName ?? ""} ${
-            authenticatedUser?.lastName ?? ""
-          }`,
+          taskTemplateName: templateData.name,
+          petName: petData.name,
+          actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
         },
         instanceDate,
       );
@@ -436,11 +459,57 @@ const TaskDetailsModal = ({
         isClosable: true,
       });
     } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to start task:", e);
       toast({
         title: "Error",
-        description: "Failed to start task",
+        description: "Failed to start task. Please reload and try again.",
         status: "error",
+        duration: 5000,
+        isClosable: true,
+      });
+    }
+  };
+
+  const handleRestart = async () => {
+    try {
+      // TODO: remove guard after explicit modal loading failure state added
+      if (!templateData || !petData) {
+        throw new Error(
+          `Cannot start task ${taskId}: missing required task details ` +
+            `(templateData: ${templateData ? "loaded" : "missing"}, ` +
+            `petData: ${petData ? "loaded" : "missing"}).`,
+        );
+      }
+      await TaskAPIClient.startTask(
+        taskId,
+        {
+          startTime: new Date().toISOString(),
+          actorId: authenticatedUser.id,
+          targetId: taskId,
+          taskTemplateName: templateData.name,
+          petName: petData.name,
+          actorName: `${authenticatedUser.firstName} ${authenticatedUser.lastName}`,
+          isRestart: true,
+        },
+        instanceDate,
+      );
+      await fetchData(false);
+      onTaskUpdated?.();
+      toast({
+        title: "Task restarted",
+        status: "success",
         duration: 3000,
+        isClosable: true,
+      });
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to start task:", e);
+      toast({
+        title: "Error",
+        description: "Failed to restart task. Please reload and try again.",
+        status: "error",
+        duration: 5000,
         isClosable: true,
       });
     }
@@ -546,7 +615,12 @@ const TaskDetailsModal = ({
           )}
           {status === "In-Progress" && (
             <Flex gap="1rem">
-              <Button variant="blue-outline" size="medium" width="100%">
+              <Button
+                variant="blue-outline"
+                size="medium"
+                width="100%"
+                onClick={handleRestart}
+              >
                 Restart
               </Button>
               <Button
